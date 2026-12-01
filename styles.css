@@ -75,6 +75,36 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .empty p { margin: 0; line-height: 1.8; }
 .empty b { color: var(--text); }
 
+/* document list (home) */
+.doc-list { list-style: none; margin: 0 -16px; padding: 0; }
+.doc-row {
+  display: flex; align-items: center; gap: 14px; padding: 12px 8px 12px 16px;
+  border-bottom: 1px solid var(--line); cursor: pointer; -webkit-user-select: none; user-select: none;
+}
+.doc-row:active { background: var(--surface); }
+.doc-thumb {
+  flex: none; width: 64px; height: 64px; border-radius: 8px; object-fit: cover; object-position: top;
+  background: #fff; box-shadow: var(--shadow); border: 1px solid var(--line);
+}
+.doc-thumb.blank { display: grid; place-items: center; color: var(--muted); background: var(--surface); }
+.doc-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.doc-info b { font-size: 1rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.doc-meta { display: flex; align-items: center; gap: 8px; font-size: .82rem; color: var(--muted); }
+.doc-meta .pages { display: inline-flex; align-items: center; gap: 3px; padding-left: 8px; border-left: 1px solid var(--line); }
+.doc-meta svg { width: 14px; height: 14px; }
+.doc-more { flex: none; background: none; border: 0; padding: 10px; border-radius: 10px; color: var(--muted); }
+.doc-more:active { background: var(--line); }
+
+/* document view header */
+.doc-title {
+  flex: 1; min-width: 0; background: none; border: 0; padding: 2px 4px; text-align: left;
+  display: flex; flex-direction: column; border-radius: 8px;
+}
+.doc-title span { font-weight: 600; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.doc-title small { font-size: .8rem; }
+.doc-title:active { background: var(--line); }
+.bottombar > span:empty { display: block; }
+
 .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; }
 .grid li {
   position: relative; background: var(--surface); border-radius: 10px; box-shadow: var(--shadow);

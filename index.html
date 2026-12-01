@@ -15,25 +15,60 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <!-- ===== ໜ້າຫຼັກ: ລາຍການໜ້າທີ່ສະແກນ ===== -->
+  <!-- ===== ໜ້າຫຼັກ: ລາຍການເອກະສານ ===== -->
   <section id="view-home" class="view active">
     <header class="topbar">
       <div class="brand">
         <img src="icons/icon-192.png" alt="" width="32" height="32">
         <div>
           <h1>ສະແກນ PDF</h1>
-          <p id="page-count" class="muted">ຍັງບໍ່ມີໜ້າ</p>
+          <p id="doc-count" class="muted">ຍັງບໍ່ມີເອກະສານ</p>
         </div>
       </div>
-      <button id="btn-clear" class="icon-btn" title="ລຶບທັງໝົດ" aria-label="ລຶບທັງໝົດ" hidden>
-        <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></svg>
-      </button>
     </header>
 
     <main class="home-main">
       <div id="empty" class="empty">
         <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="14" y="8" width="36" height="48" rx="4"/><path d="M22 22h20M22 30h20M22 38h12"/><path class="corner" d="M6 16V6h10M58 16V6H48M6 48v10h10M58 48v10H48"/></svg>
-        <p>ກົດ <b>ຖ່າຍ</b> ເພື່ອສະແກນເອກະສານ<br>ຫຼື <b>ເລືອກຮູບ</b> ຈາກຄັງຮູບ</p>
+        <p>ກົດ <b>ຖ່າຍ</b> ເພື່ອສະແກນເອກະສານໃໝ່<br>ຫຼື <b>ເລືອກຮູບ</b> ຈາກຄັງຮູບ</p>
+      </div>
+      <ul id="doc-list" class="doc-list"></ul>
+    </main>
+
+    <nav class="bottombar">
+      <label class="bar-btn" for="input-gallery">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>
+        <span>ເລືອກຮູບ</span>
+      </label>
+      <label class="shutter" for="input-camera" aria-label="ຖ່າຍຮູບ ເອກະສານໃໝ່">
+        <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        <span>ຖ່າຍ</span>
+      </label>
+      <span></span>
+    </nav>
+  </section>
+
+  <!-- ===== ເອກະສານ: ໜ້າທັງໝົດໃນເອກະສານດຽວ ===== -->
+  <section id="view-doc" class="view">
+    <header class="topbar">
+      <button id="doc-back" class="icon-btn" aria-label="ກັບໜ້າຫຼັກ">
+        <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>
+      </button>
+      <button id="doc-title" class="doc-title" aria-label="ປ່ຽນຊື່ເອກະສານ">
+        <span id="doc-name"></span>
+        <small id="page-count" class="muted"></small>
+      </button>
+      <button id="doc-rename" class="icon-btn" title="ປ່ຽນຊື່" aria-label="ປ່ຽນຊື່">
+        <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>
+      </button>
+      <button id="doc-delete" class="icon-btn" title="ລຶບເອກະສານ" aria-label="ລຶບເອກະສານ">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></svg>
+      </button>
+    </header>
+
+    <main class="home-main">
+      <div id="doc-empty" class="empty" hidden>
+        <p>ເອກະສານນີ້ຍັງບໍ່ມີໜ້າ<br>ກົດ <b>ເພີ່ມໜ້າ</b> ເພື່ອສະແກນ</p>
       </div>
       <ul id="grid" class="grid"></ul>
       <p id="reorder-hint" class="hint muted" hidden>ກົດຄ້າງແລ້ວລາກ ເພື່ອຈັດລຳດັບໜ້າ · ແຕະໜ້າເພື່ອແກ້ໄຂ</p>
@@ -44,18 +79,19 @@
         <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>
         <span>ເລືອກຮູບ</span>
       </label>
-      <label class="shutter" for="input-camera" aria-label="ຖ່າຍຮູບ">
+      <label class="shutter" for="input-camera" aria-label="ຖ່າຍ ເພີ່ມໜ້າ">
         <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
-        <span>ຖ່າຍ</span>
+        <span>ເພີ່ມໜ້າ</span>
       </label>
       <button id="btn-export" class="bar-btn" disabled>
         <svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h4"/></svg>
         <span>ສ້າງ PDF</span>
       </button>
     </nav>
-    <input id="input-camera" type="file" accept="image/*" capture="environment" hidden>
-    <input id="input-gallery" type="file" accept="image/*" multiple hidden>
   </section>
+
+  <input id="input-camera" type="file" accept="image/*" capture="environment" hidden>
+  <input id="input-gallery" type="file" accept="image/*" multiple hidden>
 
   <!-- ===== ຕັດຂອບ ===== -->
   <section id="view-crop" class="view dark">
@@ -116,6 +152,34 @@
         <button value="rotate" class="btn">ໝຸນ 90°</button>
         <button value="delete" class="btn danger">ລຶບໜ້ານີ້</button>
         <button value="cancel" class="btn ghost">ປິດ</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== ເມນູເອກະສານ ===== -->
+  <dialog id="doc-sheet" class="sheet">
+    <form method="dialog">
+      <h3 id="doc-sheet-title"></h3>
+      <div class="sheet-actions">
+        <button value="open" class="btn">ເປີດ</button>
+        <button value="pdf" class="btn">ສ້າງ PDF / ແບ່ງປັນ</button>
+        <button value="rename" class="btn">ປ່ຽນຊື່</button>
+        <button value="delete" class="btn danger">ລຶບເອກະສານ</button>
+        <button value="cancel" class="btn ghost">ປິດ</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="rename-sheet" class="sheet">
+    <form id="rename-form" method="dialog">
+      <h3>ປ່ຽນຊື່ເອກະສານ</h3>
+      <label class="field">
+        <span>ຊື່</span>
+        <div class="input-suffix"><input id="rename-input" type="text" autocomplete="off" spellcheck="false" maxlength="80"></div>
+      </label>
+      <div class="sheet-actions row">
+        <button value="cancel" class="btn ghost" formnovalidate>ຍົກເລີກ</button>
+        <button value="save" class="btn primary">ບັນທຶກ</button>
       </div>
     </form>
   </dialog>

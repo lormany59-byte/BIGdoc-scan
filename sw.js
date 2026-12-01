@@ -1,7 +1,7 @@
 // Service worker: makes the app installable and usable offline.
 // App files: network-first (so updates show up), falling back to cache.
 // Libraries and fonts: cache-first (large, rarely change).
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = `shell-${VERSION}`;
 const STATIC = `static-${VERSION}`;
 

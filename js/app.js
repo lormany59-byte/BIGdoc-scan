@@ -9,8 +9,11 @@ const MAX_SOURCE_SIDE = 3200;   // keep up to ~3200px of the camera photo
 const PAGE_JPEG = 0.95;          // quality of stored page images
 const THUMB_SIDE = 420;
 
-let pages = [];          // page records in display order
+let docs = [];           // documents, newest first
+let currentDocId = null; // document open in the document view (null = home)
+let pages = [];          // pages of the open document, in display order
 let thumbUrls = [];      // object URLs to revoke on re-render
+let listUrls = [];
 let queue = [];          // files waiting to be processed
 let queueTotal = 0;
 let session = null;      // page being created/edited
@@ -93,7 +96,147 @@ function ask(text, yesLabel = 'ແມ່ນ') {
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
-/* ---------------- home / grid ---------------- */
+/* ---------------- naming / dates ---------------- */
+
+const z = (n) => String(n).padStart(2, '0');
+function docNameFor(d = new Date()) {
+  return `Scan ${z(d.getDate())}-${z(d.getMonth() + 1)}-${d.getFullYear()} ${z(d.getHours())}.${z(d.getMinutes())}`;
+}
+function formatDate(ts) {
+  const d = new Date(ts);
+  return `${z(d.getDate())}/${z(d.getMonth() + 1)}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`;
+}
+
+/* ---------------- home: document list ---------------- */
+
+const ICON_PAGES = '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="12" height="16" rx="1.5"/><path d="M9 4V3h10v15h-2"/></svg>';
+const ICON_MORE = '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/></svg>';
+
+async function renderHome() {
+  docs = await store.getDocs();
+  const summaries = await store.getDocSummaries();
+  listUrls.forEach((u) => URL.revokeObjectURL(u));
+  listUrls = [];
+  const list = $('doc-list');
+  list.innerHTML = '';
+  for (const doc of docs) {
+    const sum = summaries.get(doc.id) || { count: 0, cover: null };
+    const li = document.createElement('li');
+    li.className = 'doc-row';
+    li.dataset.id = doc.id;
+    let thumb;
+    if (sum.cover) {
+      thumb = document.createElement('img');
+      const url = URL.createObjectURL(sum.cover);
+      listUrls.push(url);
+      thumb.src = url;
+      thumb.alt = '';
+      thumb.className = 'doc-thumb';
+    } else {
+      thumb = document.createElement('div');
+      thumb.className = 'doc-thumb blank';
+      thumb.innerHTML = ICON_PAGES;
+    }
+    const info = document.createElement('div');
+    info.className = 'doc-info';
+    const name = document.createElement('b');
+    name.textContent = doc.name;
+    const meta = document.createElement('span');
+    meta.className = 'doc-meta';
+    const date = document.createElement('span');
+    date.textContent = formatDate(doc.updated);
+    const count = document.createElement('span');
+    count.className = 'pages';
+    count.innerHTML = ICON_PAGES;
+    count.append(String(sum.count));
+    meta.append(date, count);
+    info.append(name, meta);
+    const more = document.createElement('button');
+    more.className = 'doc-more';
+    more.setAttribute('aria-label', `ເມນູ ${doc.name}`);
+    more.innerHTML = ICON_MORE;
+    li.append(thumb, info, more);
+    list.appendChild(li);
+  }
+  $('empty').hidden = docs.length > 0;
+  $('doc-count').textContent = docs.length ? `${docs.length} ເອກະສານ` : 'ຍັງບໍ່ມີເອກະສານ';
+}
+
+$('doc-list').addEventListener('click', (e) => {
+  const row = e.target.closest('.doc-row');
+  if (!row) return;
+  if (e.target.closest('.doc-more')) openDocSheet(row.dataset.id);
+  else openDoc(row.dataset.id);
+});
+
+async function goHome() {
+  // A document left with no pages is just clutter.
+  if (currentDocId && !(await store.getPages(currentDocId)).length) await store.deleteDoc(currentDocId);
+  currentDocId = null;
+  pages = [];
+  await renderHome();
+  showView('home');
+}
+
+function openDocSheet(id) {
+  const doc = docs.find((d) => d.id === id);
+  if (!doc) return;
+  const dlg = $('doc-sheet');
+  $('doc-sheet-title').textContent = doc.name;
+  dlg.returnValue = '';
+  dlg.showModal();
+  dlg.addEventListener('close', async () => {
+    const action = dlg.returnValue;
+    if (action === 'open') openDoc(id);
+    else if (action === 'pdf') openExport(id);
+    else if (action === 'rename') { if (await renameDoc(id)) renderHome(); }
+    else if (action === 'delete') { if (await confirmDeleteDoc(id)) renderHome(); }
+  }, { once: true });
+}
+
+async function renameDoc(id) {
+  const doc = await store.getDoc(id);
+  if (!doc) return false;
+  const dlg = $('rename-sheet');
+  const input = $('rename-input');
+  input.value = doc.name;
+  dlg.returnValue = '';
+  dlg.showModal();
+  input.select();
+  const ok = await new Promise((r) => dlg.addEventListener('close', () => r(dlg.returnValue === 'save'), { once: true }));
+  const name = input.value.trim();
+  if (!ok || !name || name === doc.name) return false;
+  doc.name = name;
+  doc.updated = Date.now();
+  await store.putDoc(doc);
+  toast('ປ່ຽນຊື່ແລ້ວ');
+  return true;
+}
+
+async function confirmDeleteDoc(id) {
+  const doc = await store.getDoc(id);
+  if (!doc) return false;
+  const n = (await store.getPages(id)).length;
+  if (!(await ask(`ລຶບ "${doc.name}" (${n} ໜ້າ) ແທ້ບໍ່? ກູ້ຄືນບໍ່ໄດ້.`, 'ລຶບ'))) return false;
+  await store.deleteDoc(id);
+  toast('ລຶບເອກະສານແລ້ວ');
+  return true;
+}
+
+/* ---------------- document view: page grid ---------------- */
+
+async function openDoc(id) {
+  currentDocId = id;
+  await reloadPages();
+  showView('doc');
+}
+
+async function reloadPages() {
+  const doc = await store.getDoc(currentDocId);
+  $('doc-name').textContent = doc?.name || '';
+  pages = await store.getPages(currentDocId);
+  renderGrid();
+}
 
 function renderGrid() {
   thumbUrls.forEach((u) => URL.revokeObjectURL(u));
@@ -115,11 +258,10 @@ function renderGrid() {
     grid.appendChild(li);
   });
   const n = pages.length;
-  $('empty').hidden = n > 0;
+  $('doc-empty').hidden = n > 0;
   $('reorder-hint').hidden = n < 1;
-  $('btn-clear').hidden = n < 1;
   $('btn-export').disabled = n < 1;
-  $('page-count').textContent = n ? `${n} ໜ້າ` : 'ຍັງບໍ່ມີໜ້າ';
+  $('page-count').textContent = `${n} ໜ້າ`;
 }
 
 function renumber() {
@@ -127,11 +269,6 @@ function renumber() {
     li.querySelector('.num').textContent = i + 1;
     li.querySelector('img').alt = `ໜ້າ ${i + 1}`;
   });
-}
-
-async function reloadPages() {
-  pages = await store.getAllPages();
-  renderGrid();
 }
 
 function setupSortable() {
@@ -151,7 +288,8 @@ function setupSortable() {
       renumber();
       const byId = new Map(pages.map((p) => [p.id, p]));
       pages = ids.map((id, i) => Object.assign(byId.get(id), { order: i }));
-      await store.saveOrder(ids);
+      await store.saveOrder(currentDocId, ids);
+      await store.touchDoc(currentDocId);
     },
   });
 }
@@ -161,6 +299,14 @@ $('grid').addEventListener('click', (e) => {
   if (dragging || Date.now() - lastDragEnd < 350) return; // a drop is not a tap
   const li = e.target.closest('li');
   if (li) openPageSheet(li.dataset.id);
+});
+
+$('doc-back').addEventListener('click', goHome);
+const renameCurrent = async () => { if (await renameDoc(currentDocId)) reloadPages(); };
+$('doc-title').addEventListener('click', renameCurrent);
+$('doc-rename').addEventListener('click', renameCurrent);
+$('doc-delete').addEventListener('click', async () => {
+  if (await confirmDeleteDoc(currentDocId)) { currentDocId = null; goHome(); }
 });
 
 /* ---------------- page sheet ---------------- */
@@ -185,7 +331,8 @@ function openPageSheet(id) {
       if (await ask(`ລຶບໜ້າ ${idx + 1} ແທ້ບໍ່?`, 'ລຶບ')) {
         await store.deletePage(page.id);
         await reloadPages();
-        await store.saveOrder(pages.map((p) => p.id));
+        await store.saveOrder(currentDocId, pages.map((p) => p.id));
+        await store.touchDoc(currentDocId);
         toast('ລຶບແລ້ວ');
       }
     }
@@ -199,15 +346,9 @@ async function rotatePage(page) {
   page.thumb = await canvasToBlob(scaledCanvas(processed, THUMB_SIDE), 'image/jpeg', 0.75);
   page.width = processed.width; page.height = processed.height;
   await store.putPage(page);
+  await store.touchDoc(currentDocId);
   await reloadPages();
 }
-
-$('btn-clear').addEventListener('click', async () => {
-  if (await ask(`ລຶບທັງໝົດ ${pages.length} ໜ້າ ແທ້ບໍ່?`, 'ລຶບທັງໝົດ')) {
-    await store.clearPages();
-    await reloadPages();
-  }
-});
 
 /* ---------------- capture → crop ---------------- */
 
@@ -224,7 +365,11 @@ $('input-gallery').addEventListener('change', onFilesChosen);
 
 async function processNext() {
   const file = queue.shift();
-  if (!file) { session = null; showView('home'); return; }
+  if (!file) {
+    session = null;
+    if (currentDocId) { await reloadPages(); showView('doc'); } else goHome();
+    return;
+  }
   const n = queueTotal - queue.length;
   $('queue-info').textContent = queueTotal > 1 ? `(${n}/${queueTotal})` : '';
   showView('crop');
@@ -312,7 +457,7 @@ $('crop-full').addEventListener('click', () => {
 });
 $('crop-cancel').addEventListener('click', () => {
   queue = []; session = null;
-  showView('home');
+  if (currentDocId) showView('doc'); else goHome();
 });
 $('crop-next').addEventListener('click', async () => {
   if (!session) return;
@@ -375,8 +520,16 @@ $('filter-save').addEventListener('click', async () => {
   try {
     const processed = rotateCanvas(copyCanvas(getFiltered(session.filter)), session.rotation);
     const isNew = !session.id;
+    if (!currentDocId) {
+      const now = Date.now();
+      const doc = { id: store.newId(), name: docNameFor(new Date(now)), created: now, updated: now };
+      await store.putDoc(doc);
+      currentDocId = doc.id;
+      pages = [];
+    }
     const page = {
       id: session.id || store.newId(),
+      docId: currentDocId,
       order: isNew ? (pages.length ? Math.max(...pages.map((p) => p.order)) + 1 : 0) : session.order,
       created: session.created || Date.now(),
       original: session.original,
@@ -389,6 +542,7 @@ $('filter-save').addEventListener('click', async () => {
       height: processed.height,
     };
     await store.putPage(page);
+    await store.touchDoc(currentDocId);
     localStorage.setItem('lastFilter', session.filter);
     await reloadPages();
     toast(isNew ? `ບັນທຶກໜ້າ ${pages.findIndex((p) => p.id === page.id) + 1} ແລ້ວ` : 'ແກ້ໄຂແລ້ວ');
@@ -404,34 +558,33 @@ $('filter-save').addEventListener('click', async () => {
 
 /* ---------------- export ---------------- */
 
-function defaultName() {
-  const d = new Date();
-  const z = (n) => String(n).padStart(2, '0');
-  return `Scan_${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`;
-}
+let exportPages = [];
 
-$('btn-export').addEventListener('click', () => {
-  if (!pages.length) return;
-  $('export-name').value = defaultName();
-  $('export-status').textContent = `${pages.length} ໜ້າ`;
+async function openExport(docId) {
+  const doc = await store.getDoc(docId);
+  exportPages = await store.getPages(docId);
+  if (!doc || !exportPages.length) { toast('ເອກະສານນີ້ຍັງບໍ່ມີໜ້າ'); return; }
+  $('export-name').value = doc.name;
+  $('export-status').textContent = `${exportPages.length} ໜ້າ`;
   const share = $('export-share');
   share.hidden = !(navigator.canShare && navigator.canShare({ files: [new File([''], 'x.pdf', { type: 'application/pdf' })] }));
   $('export-download').classList.toggle('primary', share.hidden);
   $('export-sheet').showModal();
-});
+}
+$('btn-export').addEventListener('click', () => currentDocId && openExport(currentDocId));
 
 async function makePdfFile() {
   const form = $('export-form');
   const size = form.elements.size.value;
   const quality = form.elements.quality.value;
-  const name = ($('export-name').value.trim() || defaultName()).replace(/[\\/:*?"<>|]+/g, '_');
+  const name = ($('export-name').value.trim() || docNameFor()).replace(/[\\/:*?"<>|]+/g, '_');
   const status = $('export-status');
-  const blob = await buildPdf(pages.map((p) => p.processed), {
+  const blob = await buildPdf(exportPages.map((p) => p.processed), {
     size, quality,
     onProgress: (i, n) => { status.textContent = i < n ? `ກຳລັງສ້າງ… ໜ້າ ${i + 1}/${n}` : 'ສຳເລັດ'; },
   });
   const mb = (blob.size / 1024 / 1024).toFixed(blob.size > 1024 * 1024 ? 1 : 2);
-  status.textContent = `ສຳເລັດ · ${pages.length} ໜ້າ · ${mb} MB`;
+  status.textContent = `ສຳເລັດ · ${exportPages.length} ໜ້າ · ${mb} MB`;
   return new File([blob], `${name}.pdf`, { type: 'application/pdf' });
 }
 
@@ -463,13 +616,7 @@ async function runExport(mode) {
   } finally {
     buttons.forEach((b) => (b.disabled = false));
   }
-  if (done) {
-    $('export-sheet').close();
-    if (await ask('ສົ່ງອອກແລ້ວ. ລ້າງໜ້າທັງໝົດ ເພື່ອເລີ່ມສະແກນຊຸດໃໝ່ບໍ່?', 'ລ້າງ')) {
-      await store.clearPages();
-      await reloadPages();
-    }
-  }
+  if (done) $('export-sheet').close();
 }
 $('export-share').addEventListener('click', () => runExport('share'));
 $('export-download').addEventListener('click', () => runExport('download'));
@@ -481,7 +628,8 @@ window.addEventListener('resize', () => {
 });
 
 async function boot() {
-  await reloadPages();
+  await store.migrateLoosePages(docNameFor);
+  await renderHome();
   setupSortable();
   store.requestPersistence();
   if ('serviceWorker' in navigator) {
