@@ -1,0 +1,19 @@
+{
+  "name": "app-scan-pdf",
+  "version": "1.0.0",
+  "description": "ແອັບສະແກນເອກະສານເປັນ PDF (PWA)",
+  "scripts": {
+    "vendor": "node scripts/copy-vendor.mjs",
+    "start": "serve -l 5173 ."
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@techstark/opencv-js": "^4.10.0-release.1",
+    "jspdf": "^4.2.1",
+    "serve": "^14.2.8",
+    "sortablejs": "^1.15.7"
+  },
+  "private": true
+}

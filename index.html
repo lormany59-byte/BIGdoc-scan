@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="lo">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="ສະແກນເອກະສານດ້ວຍກ້ອງມືຖື ແລ້ວລວມເປັນ PDF — ຂໍ້ມູນຢູ່ໃນເຄື່ອງເທົ່ານັ້ນ">
+  <title>ສະແກນ PDF</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- ===== ໜ້າຫຼັກ: ລາຍການໜ້າທີ່ສະແກນ ===== -->
+  <section id="view-home" class="view active">
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon-192.png" alt="" width="32" height="32">
+        <div>
+          <h1>ສະແກນ PDF</h1>
+          <p id="page-count" class="muted">ຍັງບໍ່ມີໜ້າ</p>
+        </div>
+      </div>
+      <button id="btn-clear" class="icon-btn" title="ລຶບທັງໝົດ" aria-label="ລຶບທັງໝົດ" hidden>
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></svg>
+      </button>
+    </header>
+
+    <main class="home-main">
+      <div id="empty" class="empty">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="14" y="8" width="36" height="48" rx="4"/><path d="M22 22h20M22 30h20M22 38h12"/><path class="corner" d="M6 16V6h10M58 16V6H48M6 48v10h10M58 48v10H48"/></svg>
+        <p>ກົດ <b>ຖ່າຍ</b> ເພື່ອສະແກນເອກະສານ<br>ຫຼື <b>ເລືອກຮູບ</b> ຈາກຄັງຮູບ</p>
+      </div>
+      <ul id="grid" class="grid"></ul>
+      <p id="reorder-hint" class="hint muted" hidden>ກົດຄ້າງແລ້ວລາກ ເພື່ອຈັດລຳດັບໜ້າ · ແຕະໜ້າເພື່ອແກ້ໄຂ</p>
+    </main>
+
+    <nav class="bottombar">
+      <label class="bar-btn" for="input-gallery">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>
+        <span>ເລືອກຮູບ</span>
+      </label>
+      <label class="shutter" for="input-camera" aria-label="ຖ່າຍຮູບ">
+        <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        <span>ຖ່າຍ</span>
+      </label>
+      <button id="btn-export" class="bar-btn" disabled>
+        <svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h4"/></svg>
+        <span>ສ້າງ PDF</span>
+      </button>
+    </nav>
+    <input id="input-camera" type="file" accept="image/*" capture="environment" hidden>
+    <input id="input-gallery" type="file" accept="image/*" multiple hidden>
+  </section>
+
+  <!-- ===== ຕັດຂອບ ===== -->
+  <section id="view-crop" class="view dark">
+    <header class="topbar">
+      <button id="crop-cancel" class="text-btn">ຍົກເລີກ</button>
+      <h2>ປັບຂອບເອກະສານ <span id="queue-info" class="muted"></span></h2>
+      <button id="crop-next" class="text-btn primary">ຕໍ່ໄປ</button>
+    </header>
+    <div id="crop-stage" class="stage">
+      <canvas id="crop-canvas"></canvas>
+      <canvas id="loupe" class="loupe" width="120" height="120" hidden></canvas>
+      <div id="crop-busy" class="busy" hidden><div class="spinner"></div><span id="crop-busy-text">ກຳລັງຊອກຂອບ…</span></div>
+    </div>
+    <footer class="toolbar">
+      <button id="crop-auto" class="tool">
+        <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path d="m12 8 1.2 2.8L16 12l-2.8 1.2L12 16l-1.2-2.8L8 12l2.8-1.2z"/></svg>
+        <span>ອັດຕະໂນມັດ</span>
+      </button>
+      <button id="crop-full" class="tool">
+        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/></svg>
+        <span>ທັງຮູບ</span>
+      </button>
+    </footer>
+  </section>
+
+  <!-- ===== ຟິວເຕີ ===== -->
+  <section id="view-filter" class="view dark">
+    <header class="topbar">
+      <button id="filter-back" class="text-btn">ກັບຄືນ</button>
+      <h2>ເລືອກຟິວເຕີ</h2>
+      <button id="filter-save" class="text-btn primary">ບັນທຶກ</button>
+    </header>
+    <div class="stage">
+      <canvas id="filter-canvas"></canvas>
+      <div id="filter-busy" class="busy" hidden><div class="spinner"></div><span>ກຳລັງປະມວນຜົນ…</span></div>
+    </div>
+    <footer class="toolbar filters">
+      <div id="filter-chips" class="chips" role="radiogroup" aria-label="ຟິວເຕີ">
+        <button class="chip" data-filter="original" role="radio">ສີເດີມ</button>
+        <button class="chip" data-filter="enhance" role="radio">ປັບແສງ</button>
+        <button class="chip" data-filter="gray" role="radio">ສີເທົາ</button>
+        <button class="chip" data-filter="bw" role="radio">ຂາວ-ດຳ</button>
+      </div>
+      <button id="filter-rotate" class="tool small">
+        <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+        <span>ໝຸນ</span>
+      </button>
+    </footer>
+  </section>
+
+  <!-- ===== ເມນູໜ້າ ===== -->
+  <dialog id="page-sheet" class="sheet">
+    <form method="dialog">
+      <h3 id="page-sheet-title">ໜ້າ 1</h3>
+      <img id="page-sheet-img" alt="">
+      <div class="sheet-actions">
+        <button value="edit" class="btn">ແກ້ຂອບ / ຟິວເຕີ</button>
+        <button value="rotate" class="btn">ໝຸນ 90°</button>
+        <button value="delete" class="btn danger">ລຶບໜ້ານີ້</button>
+        <button value="cancel" class="btn ghost">ປິດ</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== ສ້າງ PDF ===== -->
+  <dialog id="export-sheet" class="sheet">
+    <form id="export-form" method="dialog">
+      <h3>ສ້າງ PDF</h3>
+      <label class="field">
+        <span>ຊື່ໄຟລ໌</span>
+        <div class="input-suffix"><input id="export-name" type="text" autocomplete="off" spellcheck="false"><span>.pdf</span></div>
+      </label>
+      <fieldset class="field">
+        <legend>ຂະໜາດໜ້າ</legend>
+        <div class="seg">
+          <label><input type="radio" name="size" value="a4" checked><span>A4</span></label>
+          <label><input type="radio" name="size" value="fit"><span>ພໍດີຮູບ</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="field">
+        <legend>ຄຸນນະພາບ</legend>
+        <div class="seg">
+          <label><input type="radio" name="quality" value="low"><span>ນ້ອຍ</span></label>
+          <label><input type="radio" name="quality" value="medium"><span>ກາງ</span></label>
+          <label><input type="radio" name="quality" value="high" checked><span>ສູງ</span></label>
+        </div>
+      </fieldset>
+      <p id="export-status" class="muted small" aria-live="polite"></p>
+      <div class="sheet-actions">
+        <button id="export-share" type="button" class="btn primary">ແບ່ງປັນ</button>
+        <button id="export-download" type="button" class="btn">ດາວໂຫຼດ</button>
+        <button value="cancel" class="btn ghost">ປິດ</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm" class="sheet">
+    <form method="dialog">
+      <p id="confirm-text"></p>
+      <div class="sheet-actions row">
+        <button value="no" class="btn ghost">ບໍ່</button>
+        <button id="confirm-yes" value="yes" class="btn danger">ແມ່ນ</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/Sortable.min.js" defer></script>
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
