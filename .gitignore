@@ -2,3 +2,7 @@ node_modules/
 test-photos/
 .claude/
 *.pdf
+*.jpg
+*.jpeg
+*.heic
+*.webp
